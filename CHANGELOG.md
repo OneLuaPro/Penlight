@@ -32,6 +32,8 @@ see [CONTRIBUTING.md](CONTRIBUTING.md#release-instructions-for-a-new-version) fo
  - fix(dir): `rmtree` deleted subdirectories inside symlink targets due to
    the above, and on Windows failed to delete directory symlinks with a
    "permission denied" error
+ - fix(dir): `rmtree` failed on Windows with a "permission denied" error if the
+   tree contained a link to a directory that no longer exists
  - fix: tablex.mapn could take a long time if no args provided
    [#521](https://github.com/lunarmodules/Penlight/pull/521)
 

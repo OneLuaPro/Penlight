@@ -342,13 +342,17 @@ function dir.rmtree(fullpath)
         else
             for i,f in ipairs(files) do
                 local p = path.join(root,f)
-                if is_windows and path.islink(p) and path.isdir(p) then
+                local res, err
+                if is_windows and path.islink(p) then
                     -- Windows requires using "rmdir" for directory symlinks/junctions.
                     -- Deleting them like a file fails with "permission denied".
-                    local res, err = rmdir(p)
-                    if not res then return nil,err .. ": " .. p end
-                else
-                    local res, err = remove(p)
+                    -- If the target is gone, the link no longer tells whether it
+                    -- was a directory, so always try "rmdir" first. It fails on
+                    -- symlinks to files, without touching them.
+                    res = rmdir(p)
+                end
+                if not res then
+                    res, err = remove(p)
                     if not res then return nil,err .. ": " .. p end
                 end
             end

@@ -268,6 +268,39 @@ describe("pl.dir", function()
       assert.truthy(path.exists(targetSubFile), "expected linked-to subdir file to still exist")
     end)
 
+
+    it("removes symlinks to files without removing the files", function()
+      local dirName = tmpdir()
+      local linkTarget = tmpdir()
+      local linkFile = normpath(linkTarget .. "/file.txt")
+      assert(file.write(linkFile, "hello world"))
+      assert(lfs.link(linkFile, normpath(dirName .. "/link1"), true))
+
+      local ok, err = dir.rmtree(dirName)
+      assert.is_nil(err)
+      assert.is_true(ok)
+      assert.is_false(path.exists(dirName))
+      assert.equal("hello world", file.read(linkFile))
+    end)
+
+
+    it("removes symlinks whose target no longer exists", function()
+      local dirName = tmpdir()
+      local linkTarget = tmpdir()
+      local targetSubDir = normpath(linkTarget .. "/subdir")
+      local targetFile = normpath(linkTarget .. "/file.txt")
+      assert(dir.makepath(targetSubDir))
+      assert(file.write(targetFile, "hello world"))
+      assert(lfs.link(targetSubDir, normpath(dirName .. "/dirlink"), true))
+      assert(lfs.link(targetFile, normpath(dirName .. "/filelink"), true))
+      assert(dir.rmtree(linkTarget))
+
+      local ok, err = dir.rmtree(dirName)
+      assert.is_nil(err)
+      assert.is_true(ok)
+      assert.is_false(path.exists(dirName))
+    end)
+
   end)
 
 
