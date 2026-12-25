@@ -17,7 +17,7 @@ local remove = os.remove
 local append = table.insert
 local assert_arg,assert_string,raise = utils.assert_arg,utils.assert_string,utils.raise
 
-local exists, isdir = path.exists, path.isdir
+local exists, isdir, islink = path.exists, path.isdir, path.islink
 local sep = path.sep
 
 local dir = {}
@@ -457,10 +457,48 @@ function dir.clonetree (path1,path2,file_fun,verbose)
 end
 
 
+-- Returns true if the directory symlink `entry` points at the directory
+-- holding it or one of its ancestors, so descending into it would loop forever.
+-- Link targets are not read, since Windows does not report them reliably.
+-- Instead, a link to an ancestor shows up again below itself at the same
+-- relative path: "a/sub/loop" -> "a" also gives "a/sub/loop/sub/loop".
+-- Two repeats are required, so a link to a directory that merely holds a link
+-- of the same name is not taken for a cycle. The path is made absolute so
+-- links to ancestors of the current directory are found too.
+local function links_to_ancestor(entry)
+    entry = path.abspath(entry)
+    local dir, rel = path.dirname(entry), path.basename(entry)
+    while true do
+        local again = path.join(entry, rel)
+        if islink(again) and islink(path.join(again, rel)) then
+            return true
+        end
+        local parent = path.dirname(dir)
+        if dir == '' or parent == dir then
+            return false
+        end
+        rel = path.join(path.basename(dir), rel)
+        if path.isabs(rel) then
+            -- reached a drive or root; join would drop `entry`
+            return false
+        end
+        dir = parent
+    end
+end
+
+
 -- each entry of the stack is an array with three items:
 -- 1. the name of the directory
 -- 2. the lfs iterator function
 -- 3. the lfs iterator userdata
+local function pushdir(iterstack, dirname)
+    -- lfs.dir raises when a directory cannot be opened (e.g. permissions).
+    local ok, iter, state = pcall(ldir, dirname)
+    if ok then
+        table.insert(iterstack, { dirname, iter, state })
+    end
+end
+
 local function treeiter(iterstack)
     local diriter = iterstack[#iterstack]
     if not diriter then
@@ -478,8 +516,8 @@ local function treeiter(iterstack)
         entry = dirname .. sep .. entry
         if exists(entry) then  -- Just in case a symlink is broken.
             local is_dir = isdir(entry)
-            if is_dir then
-                table.insert(iterstack, { entry, ldir(entry) })
+            if is_dir and not (islink(entry) and links_to_ancestor(entry)) then
+                pushdir(iterstack, entry)
             end
             return entry, is_dir
         end
@@ -490,6 +528,8 @@ end
 
 
 --- return an iterator over all entries in a directory tree
+-- Directories that cannot be opened are not traversed, but are still reported
+-- as directories when encountered in their parent. An unreadable root yields no entries.
 -- @string d a directory
 -- @return an iterator giving pathname and mode (true for dir, false otherwise)
 -- @raise d must be a non-empty string
@@ -501,7 +541,8 @@ function dir.dirtree( d )
         d = sub( d, 1, -2 )
     end
 
-    local iterstack = { {d, ldir(d)} }
+    local iterstack = {}
+    pushdir(iterstack, d)
 
     return treeiter, iterstack
 end
@@ -509,6 +550,7 @@ end
 
 --- Recursively returns all the file starting at 'path'. It can optionally take a shell pattern and
 -- only returns files that match 'shell_pattern'. If a pattern is given it will do a case insensitive search.
+-- Directories that cannot be opened are skipped; an unreadable start_path yields an empty list.
 -- @string[opt='.'] start_path  A directory.
 -- @string[opt='*'] shell_pattern A shell pattern (see `fnmatch`).
 -- @treturn List(string) containing all the files found recursively starting at 'path' and filtered by 'shell_pattern'.

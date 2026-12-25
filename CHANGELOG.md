@@ -7,6 +7,26 @@ deprecation policy.
 see [CONTRIBUTING.md](CONTRIBUTING.md#release-instructions-for-a-new-version) for release instructions
 
 ## x.x.x (unreleased)
+ - fix(stringx): handle whitespace-only input to `dedent`
+ - docs(types): clarify that `types.is_type` checks exact metatable equality
+   without inheritance and point to `Class:class_of` and `obj:is_a`
+   [#167](https://github.com/lunarmodules/Penlight/issues/167)
+ - fix(stringx): `partition` and `rpartition` returned only the first character
+   of a multi-character delimiter, and put the rest into the last part
+ - fix(lapp): flags without a description were not always recognized, and a
+   one character description was appended to the flag name
+   [#241](https://github.com/lunarmodules/Penlight/issues/241)
+ - docs(Set): document that sets have no methods (`myset:values()` does not
+   work), since elements are stored as keys and would shadow them
+   [#524](https://github.com/lunarmodules/Penlight/issues/524)
+ - fix(stringx): `wrap` and `fill` took quadratic time in the number of words,
+   so long texts were slow
+   [#533](https://github.com/lunarmodules/Penlight/issues/533)
+ - fix(dir): `dirtree` and `getallfiles` skip directories that cannot be opened
+   instead of aborting traversal, including an unreadable starting directory
+   [#494](https://github.com/lunarmodules/Penlight/issues/494)
+ - fix(dir): `dirtree` and `getallfiles` descended into symlinked directories,
+   so a link pointing at an ancestor made them loop forever
  - fix(dir): `walk` followed symlinks even when `follow_links=false`, and on
    Windows ignored `follow_links` altogether and always followed symlinks
  - fix(dir): `rmtree` deleted subdirectories inside symlink targets due to

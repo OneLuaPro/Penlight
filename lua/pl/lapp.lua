@@ -28,6 +28,7 @@ local match = sip.match_at_start
 local append,tinsert = table.insert,table.insert
 
 sip.custom_pattern('X','(%a[%w_%-]*)')
+sip.custom_pattern('R','(.*)')
 
 local function lines(s) return s:gmatch('([^\n]*)\n') end
 local function lstrip(str)  return str:gsub('^%s+','')  end
@@ -181,6 +182,7 @@ end
 -- @return a table with parameter-value pairs
 function lapp.process_options_string(str,args)
     local results = {}
+    local parm_order = {}
     local varargs
     local arg = args or _G.arg
     open_files = {}
@@ -225,10 +227,9 @@ function lapp.process_options_string(str,args)
         end
 
         -- flags: either '-<short>', '-<short>,--<long>' or '--<long>'
-        if check '-$v{short}, --$o{long} $' or check '-$v{short} $' or check '--$o{long} $' then
+        if check '-$v{short}, --$o{long} $R{rest}' or check '-$v{short} $R{rest}' or check '--$o{long} $R{rest}' then
             if res.long then
                 optparm = res.long:gsub('[^%w%-]','_')  -- I'm not sure the $o pattern will let anything else through?
-                if #res.rest == 1 then optparm = optparm .. res.rest end
                 if res.short then aliases[res.short] = optparm  end
             else
                 optparm = res.short
@@ -319,6 +320,7 @@ function lapp.process_options_string(str,args)
             elseif not builtin_types[vtype] and vtype then
                 lapp.error(vtype.." is unknown type")
             end
+            if not parms[optparm] then append(parm_order,optparm) end
             parms[optparm] = ps
         end
     end
@@ -426,10 +428,14 @@ function lapp.process_options_string(str,args)
         i = i + 1
         val = nil
     end
-    -- check unused parms, set defaults and check if any required parameters were missed
+    -- report missing required parameters in their declaration order
+    for _,parm in ipairs(parm_order) do
+        local ps = parms[parm]
+        if not ps.used and ps.required then lapp.error("missing required parameter: "..parm) end
+    end
+    -- set defaults for unused parameters
     for parm,ps in pairs(parms) do
         if not ps.used then
-            if ps.required then lapp.error("missing required parameter: "..parm) end
             set_result(ps,parm,ps.defval)
             if builtin_types[ps.type] == "file" then
                 set_result(ps, parm .. "_name", ps.defval_str)

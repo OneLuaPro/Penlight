@@ -20,7 +20,6 @@ local sub = string.sub
 local reverse = string.reverse
 local concat = table.concat
 local append = table.insert
-local remove = table.remove
 local escape = utils.escape
 local ceil, max = math.ceil, math.max
 local assert_arg,usplit = utils.assert_arg,utils.split
@@ -445,18 +444,19 @@ local function _partition(p,delim,fn)
     if not i1 or i1 == -1 then
         return p,'',''
     else
-        if not i2 then i2 = i1 end
+        if not i2 then i2 = i1 + #delim - 1 end
         return sub(p,1,i1-1),sub(p,i1,i2),sub(p,i2+1)
     end
 end
 
 --- partition the string using first occurrence of a delimiter
 -- @string s the string
--- @string ch delimiter (match as plain string, no patterns)
+-- @string ch delimiter, one or more characters (match as plain string, no patterns)
 -- @return part before ch
 -- @return ch
 -- @return part after ch
 -- @usage {stringx.partition('a,b,c', ','))} == {'a', ',', 'b,c'}
+-- @usage {stringx.partition('a::b::c', '::'))} == {'a', '::', 'b::c'}
 -- @usage {stringx.partition('abc', 'x'))} == {'abc', '', ''}
 function stringx.partition(s,ch)
     assert_string(1,s)
@@ -466,11 +466,12 @@ end
 
 --- partition the string p using last occurrence of a delimiter
 -- @string s the string
--- @string ch delimiter (match as plain string, no patterns)
+-- @string ch delimiter, one or more characters (match as plain string, no patterns)
 -- @return part before ch
 -- @return ch
 -- @return part after ch
 -- @usage {stringx.rpartition('a,b,c', ','))} == {'a,b', ',', 'c'}
+-- @usage {stringx.rpartition('a::b::c', '::'))} == {'a::b', '::', 'c'}
 -- @usage {stringx.rpartition('abc', 'x'))} == {'', '', 'abc'}
 function stringx.rpartition(s,ch)
     assert_string(1,s)
@@ -538,7 +539,8 @@ function stringx.dedent (s)
   assert_arg(1,s,'string')
   local lst = usplit(s,'\n')
   if #lst>0 then
-    local ind_size = math.huge
+    -- A position past every line removes all indentation if no line has text.
+    local ind_size = #s + 1
     for i, line in ipairs(lst) do
       local i1, i2 = lst[i]:find('^%s*[^%s]')
       if i1 and i2 < ind_size then
@@ -555,31 +557,31 @@ end
 
 
 do
-  local buildline = function(words, size, breaklong)
+  local buildline = function(words, i, size, breaklong)
     -- if overflow is set, a word longer than size, will overflow the size
     -- otherwise it will be chopped in line-length pieces
     local line = {}
-    if #words[1] > size then
+    if #words[i] > size then
       -- word longer than line
       if not breaklong then
-        line[1] = words[1]
-        remove(words, 1)
+        line[1] = words[i]
+        i = i + 1
       else
-        line[1] = words[1]:sub(1, size)
-        words[1] = words[1]:sub(size + 1, -1)
+        line[1] = words[i]:sub(1, size)
+        words[i] = words[i]:sub(size + 1, -1)
       end
     else
       local len = 0
-      while words[1] and (len + #words[1] <= size) or
-            (len == 0 and #words[1] == size) do
-        if words[1] ~= "" then
-          line[#line+1] = words[1]
-          len = len + #words[1] + 1
+      while words[i] and (len + #words[i] <= size) or
+            (len == 0 and #words[i] == size) do
+        if words[i] ~= "" then
+          line[#line+1] = words[i]
+          len = len + #words[i] + 1
         end
-        remove(words, 1)
+        i = i + 1
       end
     end
-    return stringx.strip(concat(line, " ")), words
+    return stringx.strip(concat(line, " ")), i
   end
 
   --- format a paragraph into lines so that they fit into a line width.
@@ -600,8 +602,9 @@ do
     width = width or 70
     local out = {}
     local words = usplit(s, "%s")
-    while words[1] do
-      out[#out+1], words = buildline(words, width, breaklong)
+    local i = 1
+    while words[i] do
+      out[#out+1], i = buildline(words, i, width, breaklong)
     end
     return makelist(out)
   end
