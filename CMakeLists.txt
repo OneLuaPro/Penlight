@@ -97,4 +97,4 @@ set(INSTALL_TOP_LDIR
 # Install library, docs, and tests
 install(DIRECTORY lua/pl DESTINATION ${INSTALL_TOP_LDIR})
 install(DIRECTORY docs/ DESTINATION ${INSTALL_DOCDIR}) # "/" omits leading dir
-install(DIRECTORY tests DESTINATION ${INSTALL_DOCDIR})
+install(DIRECTORY spec DESTINATION ${INSTALL_DOCDIR})
